@@ -1,9 +1,29 @@
 # Soly-Processing
 
 Python-Paket und gemeinsames Flink-Laufzeitimage für JobManager und TaskManager.
-Der fachliche Flink-Job, Kafka-Konsum, Datenbank-Schreibvorgänge und der vollständige
-Pipeline-Test folgen separat. Der aktuelle Container-Smoke-Test prüft die Laufzeit
-und die Planung mit den Connectoren ohne externe Dienste oder Zugangsdaten.
+Der Transportjob liest v1-Ereignisse aus Kafka, prüft den Ereignisvertrag und
+schreibt gültige Messungen und Ticks in eine technische PostgreSQL-Tabelle.
+Der Container-Smoke-Test prüft die Laufzeit und die Connector-Planung ohne
+externe Dienste. Die fachliche Energieverarbeitung folgt separat.
+
+## Transportjob einreichen
+
+Im laufenden Flink-Cluster mit dem gemeinsamen Processing-Image für beide Rollen
+und bereits angelegter Tabelle `soly_transport_events` auf dem JobManager ausführen:
+
+```bash
+/opt/flink/bin/flink run --detached --python /opt/soly/submit_transport_job.py \
+  --broker kafka:19092 --topic soly-transport-demo --group-id soly-transport-demo
+```
+
+Der Einreichungsprozess liest `SOLY_TRANSPORT_JDBC_URL`,
+`SOLY_TRANSPORT_JDBC_USER` und `SOLY_TRANSPORT_JDBC_PASSWORD` aus der
+Laufzeitumgebung. Die [Anleitung im Hauptrepo](https://github.com/vegedy/Soly/blob/main/docs/transport-job.md)
+enthält die DDL und den Test mit Replay, Kafka, Flink und PostgreSQL.
+Der Kafka-Leser beginnt bei einer Einreichung ohne wiederhergestellten Zustand
+am frühesten verfügbaren Offset. Fehlerhafte Records werden verworfen. Im
+TaskManager-Log stehen `SOLY_TRANSPORT_REJECT`, Fehlercode, Feldpfad und
+Kafka-Position. `rejected_records` zählt Verwerfungen pro Operator-Subtask.
 
 ## Entwicklungsbefehle
 
@@ -206,7 +226,7 @@ docker logs soly-taskmanager
 Die Beispielcontainer mit `docker stop soly-taskmanager soly-jobmanager` stoppen,
 danach mit `docker rm soly-taskmanager soly-jobmanager` entfernen und mit
 `docker network rm soly-processing-local` das Beispielnetzwerk aufräumen.
-Gesamt-Compose, produktive Job-Einreichung und Checkpoint-Konfiguration folgen separat.
+Der Gesamt-Compose-Stack und die Testeinreichung stehen im Hauptrepo.
 Konfiguration und echte Zugangsdaten werden erst zur Laufzeit übergeben, niemals
 in Buildargumente oder Image-Dateien aufgenommen. Der aktuelle Smoke-Test benötigt
 keine Secrets. Die `.dockerignore` lässt ausschließlich benötigte Builddateien zu
@@ -280,9 +300,9 @@ verwenden weiterhin Python 3.12.15. macOS wurde nicht geprüft.
 
 Dieser Service unterstützt **Soly event contract v1**.
 
-Konsumiert den Kafka-Vertrag, prüft Version und Key, bewertet Sensorzustände und verantwortet fachliche Normalisierung, Event-Time-Verarbeitung und Energieintegration.
-Diese Rolle beschreibt die vorgesehene Schnittstelle; die fachliche
-Service-Implementierung und Laufzeitvalidierung folgen in eigenen Issues.
+Der Transportjob prüft Version, Envelope, Key und Zeitregeln zur Laufzeit.
+Die fachliche Bewertung von Sensorzuständen und die Energieintegration folgen
+in eigenen Issues.
 
 Die [maßgebliche Spezifikation](https://github.com/vegedy/Soly/blob/abd467e82f1bf57279ae3c14a01a765389daad90/docs/data-contract.md)
 ist auf einen unveränderlichen, veröffentlichten Hauptrepo-Commit festgeschrieben.
@@ -294,7 +314,7 @@ Herkunftsrepository, vollständigen Commit und SHA-256-Prüfsummen aller Dateien
 Es gibt keine Schema-Downloads beim Start und keine Laufzeitimporte aus Submodulen.
 
 Veröffentlichte v1-Artefakte bleiben unverändert. Änderungen am Vertragsverhalten
-benötigen eine neue Version; unbekannte Versionen werden künftig ausdrücklich
+benötigen eine neue Version; unbekannte Versionen werden ausdrücklich
 abgelehnt. Eine Vertragsaktualisierung übernimmt alle Artefakte und das
 Herkunftsmanifest gemeinsam und wird mit den zentralen Vertragsprüfungen geprüft.
 Der abschließende Hauptrepo-CI-Lauf kontrolliert die Kopie und ihre Herkunft.
