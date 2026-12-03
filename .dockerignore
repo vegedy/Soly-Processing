@@ -14,6 +14,7 @@
 !docker/
 !docker/install-system.sh
 !docker/smoke_test.py
+!docker/submit_transport_job.py
 !connectors/
 !connectors/pom.xml
 !connectors/jars.lock.json
