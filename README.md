@@ -4,7 +4,8 @@ Python-Paket und gemeinsames Flink-Laufzeitimage für JobManager und TaskManager
 Der Transportjob liest v1-Ereignisse aus Kafka, prüft den Ereignisvertrag und
 schreibt gültige Messungen und Ticks in eine technische PostgreSQL-Tabelle.
 Der Container-Smoke-Test prüft die Laufzeit und die Connector-Planung ohne
-externe Dienste. Die fachliche Energieverarbeitung folgt separat.
+externe Dienste. Der Python-Rechenkern `soly_processing.energy` berechnet
+Leistung, Energie und Abdeckung aus v1-Messungen.
 
 ## Transportjob einreichen
 
@@ -24,6 +25,72 @@ Der Kafka-Leser beginnt bei einer Einreichung ohne wiederhergestellten Zustand
 am frühesten verfügbaren Offset. Fehlerhafte Records werden verworfen. Im
 TaskManager-Log stehen `SOLY_TRANSPORT_REJECT`, Fehlercode, Feldpfad und
 Kafka-Position. `rejected_records` zählt Verwerfungen pro Operator-Subtask.
+
+## Rechenkern verwenden
+
+Das Modul benötigt Python 3.12 und die Standardbibliothek. Dieses Beispiel läuft
+aus dem Service-Checkout mit installiertem Paket oder `PYTHONPATH=src`.
+
+```python
+import json
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from soly_processing.energy import (
+    EnergyMetric,
+    InstallationProfile,
+    Measurement,
+    integrate_interval,
+    power_at,
+    resolve_group,
+)
+
+data = json.loads(Path("contracts/v1/examples/sensor-profile.json").read_text())
+profile = InstallationProfile(data["installation_id"], data["entities"])
+start = datetime.fromisoformat("2026-10-06T11:00:00Z")
+end = start + timedelta(minutes=1)
+group = resolve_group(
+    profile,
+    [
+        Measurement(profile.installation_id, "sensor.demo_pv", "0.9", start),
+        Measurement(profile.installation_id, "sensor.demo_grid", "0.3", start),
+        Measurement(profile.installation_id, "sensor.demo_battery_net", "600", start),
+    ],
+)
+result = integrate_interval(profile, start, end, [group])
+assert power_at(result.next_state).house_w == 600
+assert result.energy(EnergyMetric.HOUSE).energy_wh == 10
+```
+
+`from_transport_event` übernimmt ein geprüftes `TransportEvent`. Der Adapter
+erhält Rohstrings und Quellzeitpunkte und liefert für Ticks `None`. Ein
+`Measurement` verwendet UTC-Instanzen mit Mikrosekunden. Bei Snapshots bestimmt
+`valid_from` den effektiven Beginn. `resolve_group` akzeptiert Kandidaten für
+eine Anlage und einen effektiven Zeitpunkt in beliebiger Reihenfolge.
+`integrate_interval` verarbeitet die abgeschlossenen Gruppen in streng
+aufsteigender Reihenfolge innerhalb `[start, end)`. `next_state` kann als
+`initial_state` des direkt anschließenden Intervalls mit demselben Profil dienen.
+Dessen Gruppen am Startzeitpunkt aktualisieren den übernommenen Zustand vor
+der ersten Integration. `power_at` gibt die bis dahin gehaltenen Werte aus.
+
+`result.energy(metric)` liefert die gültige Energie-Teilsumme als
+`covered_energy_wh`. `energy_wh` ist bei lückenloser gültiger Abdeckung gesetzt.
+Beide Werte sind `Decimal` in Wh. Ohne gültige Dauer ist auch die Teilsumme
+`None`. Die vier disjunkten Dauern in Mikrosekunden ergeben die Intervalllänge.
+Bei gleichzeitig fehlenden, ungültigen oder konfliktbehafteten Hauswerten
+hat Konflikt Vorrang vor ungültig und ungültig vor fehlend. `issues` enthält
+alle beteiligten Gründe mit Sensorrolle. Eine negative Hausleistung bleibt
+gültig und wird mit `negative_house_power` ohne Sensorrolle ausgewiesen.
+`ValueError` meldet Eingabefehler wie falsche Anlagenzuordnung, Gruppengrenzen
+oder Zeitreihenfolge. `EnergyCalculationError` meldet einen überschrittenen
+numerischen Bereich. Die Organisation offener Gruppen und die Entscheidung,
+wann ein Intervall abgeschlossen werden kann, trifft die aufrufende Schicht.
+
+Mit installiertem pytest lassen sich die Sollfälle direkt aus dem Checkout prüfen:
+
+```bash
+PYTHONPATH=src python3.12 -m pytest tests/test_energy.py
+```
 
 ## Entwicklungsbefehle
 
@@ -301,8 +368,8 @@ verwenden weiterhin Python 3.12.15. macOS wurde nicht geprüft.
 Dieser Service unterstützt **Soly event contract v1**.
 
 Der Transportjob prüft Version, Envelope, Key und Zeitregeln zur Laufzeit.
-Die fachliche Bewertung von Sensorzuständen und die Energieintegration folgen
-in eigenen Issues.
+Der Rechenkern setzt die v1-Regeln für Sensorzustände, Snapshot-Gültigkeit und
+Konflikte um. Die Streaming-Integration folgt in SOLY-24.
 
 Die [maßgebliche Spezifikation](https://github.com/vegedy/Soly/blob/abd467e82f1bf57279ae3c14a01a765389daad90/docs/data-contract.md)
 ist auf einen unveränderlichen, veröffentlichten Hauptrepo-Commit festgeschrieben.

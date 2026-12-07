@@ -2,8 +2,9 @@
 
 - Eigenständiges Repository; im Hauptrepo als `processing/` eingebunden.
   Der Transportjob validiert Kafka-Ereignisse und schreibt sie mit der Table API
-  und den modularen JDBC-Connectoren nach PostgreSQL. Die fachliche Normalisierung
-  und Energieintegration folgen separat. Code unter `src/`, Tests in `tests/`.
+  und den modularen JDBC-Connectoren nach PostgreSQL. `soly_processing.energy`
+  enthält die fachliche Normalisierung und Energieintegration. Die Flink-Anbindung
+  des Rechenkerns folgt in SOLY-24. Code unter `src/`, Tests in `tests/`.
 - Einrichtung, Locks und Docker-Kommandos: [README.md](README.md).
   Lokal Python 3.12.x mit eigener `.venv` verwenden; CI und Docker bleiben auf 3.12.15 festgelegt. Java 17 mit passendem `JAVA_HOME` verwenden. Zuerst den Build-Lock als Wheels installieren, dann den Dev-Lock mit `--no-build-isolation`, anschließend das eigene Paket ohne Abhängigkeitsauflösung installieren. Nicht den gesamten Dev-Lock auf Wheels beschränken: PyFlink hat Quell-Abhängigkeiten. Linux x86_64 ist die geprüfte Plattform.
 - Issues zentral in [vegedy/Soly](https://github.com/vegedy/Soly/issues).
