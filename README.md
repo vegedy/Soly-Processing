@@ -37,7 +37,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from soly_processing.energy import (
-    EnergyMetric, InstallationProfile, Measurement, integrate_interval, power_at,
+    EnergyMetric,
+    InstallationProfile,
+    Measurement,
+    integrate_interval,
+    power_at,
     resolve_group,
 )
 
@@ -45,11 +49,14 @@ data = json.loads(Path("contracts/v1/examples/sensor-profile.json").read_text())
 profile = InstallationProfile(data["installation_id"], data["entities"])
 start = datetime.fromisoformat("2026-10-06T11:00:00Z")
 end = start + timedelta(minutes=1)
-group = resolve_group(profile, [
-    Measurement(profile.installation_id, "sensor.demo_pv", "0.9", start),
-    Measurement(profile.installation_id, "sensor.demo_grid", "0.3", start),
-    Measurement(profile.installation_id, "sensor.demo_battery_net", "600", start),
-])
+group = resolve_group(
+    profile,
+    [
+        Measurement(profile.installation_id, "sensor.demo_pv", "0.9", start),
+        Measurement(profile.installation_id, "sensor.demo_grid", "0.3", start),
+        Measurement(profile.installation_id, "sensor.demo_battery_net", "600", start),
+    ],
+)
 result = integrate_interval(profile, start, end, [group])
 assert power_at(result.next_state).house_w == 600
 assert result.energy(EnergyMetric.HOUSE).energy_wh == 10
