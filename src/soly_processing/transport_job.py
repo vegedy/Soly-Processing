@@ -55,7 +55,12 @@ class ValidateRecord(TableFunction):  # type: ignore[misc]
 
 
 def create_source(
-    table_env: TableEnvironment, broker: str, topic: str, group: str
+    table_env: TableEnvironment,
+    broker: str,
+    topic: str,
+    group: str,
+    *,
+    fixed_partitions: bool = False,
 ) -> None:
     schema = (
         Schema.new_builder()
@@ -66,8 +71,7 @@ def create_source(
         .column_by_metadata("source_offset", DataTypes.BIGINT(), "offset", True)
         .build()
     )
-    table_env.create_temporary_table(
-        "transport_source",
+    descriptor = (
         TableDescriptor.for_connector("kafka")
         .schema(schema)
         .option("topic", topic)
@@ -78,8 +82,10 @@ def create_source(
         .option("key.fields", "record_key")
         .option("value.format", "raw")
         .option("value.fields-include", "EXCEPT_KEY")
-        .build(),
     )
+    if fixed_partitions:
+        descriptor.option("scan.topic-partition-discovery.interval", "0 ms")
+    table_env.create_temporary_table("transport_source", descriptor.build())
 
 
 def create_sink(
