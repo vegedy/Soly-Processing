@@ -46,6 +46,7 @@ RUN python3 -m pip install --no-index --no-deps /tmp/wheels/*.whl \
 COPY --from=package-builder /connectors/ /opt/flink/lib/
 COPY docker/smoke_test.py /opt/soly/smoke_test.py
 COPY docker/submit_transport_job.py /opt/soly/submit_transport_job.py
+COPY docker/submit_energy_job.py /opt/soly/submit_energy_job.py
 # Keep the official entrypoint/CMD and its JobManager/TaskManager roles.
 # Both client and worker select exactly the same Python interpreter.
 RUN printf '\npython:\n  client:\n    executable: /opt/python/bin/python3\n  executable: /opt/python/bin/python3\n' >> /opt/flink/conf/config.yaml

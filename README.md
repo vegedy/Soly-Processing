@@ -26,6 +26,27 @@ am frühesten verfügbaren Offset. Fehlerhafte Records werden verworfen. Im
 TaskManager-Log stehen `SOLY_TRANSPORT_REJECT`, Fehlercode, Feldpfad und
 Kafka-Position. `rejected_records` zählt Verwerfungen pro Operator-Subtask.
 
+## Energiejob einreichen
+
+Der Job verwendet ein Kafka-Topic, ein v1-Profil je Anlage und einen festen
+halboffenen Auswertungsbereich. Das Hauptrepo enthält den
+[Ergebnisvertrag und die DDL](https://github.com/vegedy/Soly/blob/main/docs/energy-windows.md).
+Profile vor dem Einreichen im JobManager bereitstellen:
+
+```bash
+/opt/flink/bin/flink run --detached --python /opt/soly/submit_energy_job.py \
+  --topic soly-energy-demo --group-id soly-energy-demo \
+  --profile /tmp/energy-profile.json --evaluation-id demo-run-001 \
+  --start 2026-10-06T11:00:00Z --end 2026-10-06T11:01:00Z
+```
+
+Der JobManager braucht `SOLY_ENERGY_JDBC_URL`, `SOLY_ENERGY_JDBC_USER` und
+`SOLY_ENERGY_JDBC_PASSWORD`. Standardwerte sind `--broker kafka:19092`,
+`--disorder-ms 30000`, `--watermark-interval-ms 200` und
+`--idle-timeout-ms 60000`. Pro Kafka-Partition wird ein Flink-Slot benötigt.
+Die Partitionszahl bleibt für den Lauf fest. At-Least-Once-Checkpoints und
+JDBC-UPSERTs unterstützen wiederholte Schreibvorgänge für dieselbe Auswertung.
+
 ## Rechenkern verwenden
 
 Das Modul benötigt Python 3.12 und die Standardbibliothek. Dieses Beispiel läuft
