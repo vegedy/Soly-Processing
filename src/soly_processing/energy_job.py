@@ -127,7 +127,7 @@ class ValidateEnergyEvent(FlatMapFunction):  # type: ignore[misc]
         self.evaluation = evaluation
 
     def open(self, runtime_context: Any) -> None:
-        metrics = runtime_context.get_metric_group()
+        metrics = runtime_context.get_metrics_group()
         self.rejected = metrics.counter("rejected_records")
         self.unmapped = metrics.counter("unmapped_records")
 
@@ -211,7 +211,7 @@ class EnergyWindows(KeyedProcessFunction):  # type: ignore[misc]
                 "open-minutes-v1", Types.LONG(), Types.PICKLED_BYTE_ARRAY()
             )
         )
-        self.late = runtime_context.get_metric_group().counter("late_measurements")
+        self.late = runtime_context.get_metrics_group().counter("late_measurements")
 
     def process_element(self, event: Event, ctx: Any) -> Iterator[Row]:
         timers = ctx.timer_service()
